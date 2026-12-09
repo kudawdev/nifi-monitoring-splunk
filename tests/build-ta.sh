@@ -17,6 +17,10 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(dirname "$HERE")
 VENV="$REPO/.venv-ucc"
 UCC_VERSION="${UCC_VERSION:-6.6.0}"
+# The pip ucc-gen installs the libraries with. Its default is "latest", and
+# pip 26.3 dropped the `pip show --version` ucc-gen 6.6.0 calls to find
+# splunktaucclib: the build then fails saying the library is missing.
+PIP_VERSION="${PIP_VERSION:-25.3}"
 
 cd "$REPO"
 
@@ -46,6 +50,7 @@ echo "==> building nifi_TA_monitoring $VERSION into output/"
     --output output \
     --ta-version "$VERSION" \
     --python-binary-name "$VENV/bin/python" \
+    --pip-version "$PIP_VERSION" \
     --overwrite
 
 # ucc-gen is happy to produce an add-on whose input has no defaults, which is
