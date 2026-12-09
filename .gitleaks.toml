@@ -1,0 +1,39 @@
+# gitleaks configuration: the secret scan of `make secrets` and pr.yml.
+#
+# The default rules, plus allowlists for what is known and harmless. Each
+# entry is as narrow as it can be -- an exact value, one file or one commit --
+# so that a new secret that merely looks like one of these is still caught.
+# Adding an entry here is a review decision: say in the pull request why the
+# value is not a secret.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = """
+Test fixtures: the password of the throwaway single-user NiFi the integration
+harness starts (tests/env/nifi-singleuser*.env; NiFi wants 12 characters or
+more) and the HEC token of the Splunk container. Neither exists outside the
+docker compose stack."""
+regexes = [
+  '''^ctsBtRBKHRAx69EqUghvvgEvjnaLjFEB$''',
+  '''^00000000-0000-0000-0000-0000000000ab$''',
+]
+
+[[allowlists]]
+description = "Minified third-party JavaScript: identifiers that look like keys."
+paths = [
+  '''^doc/assets/js/mermaid\.min\.js$''',
+]
+
+[[allowlists]]
+description = """
+A Splunk HEC token of a test environment, decommissioned before it was purged
+from the flow definition in e2908f7 (see B-1 in
+docs/plans/2026-08-24-soporte-nifi-2.md). It stays in the history of a public
+repository, which no rewrite would undo. Only the two commits that carry it
+are allowed, not the value: if it ever appeared again, that would be flagged."""
+commits = [
+  "f1c193c658bd756480d5fc4f13e4d739da5fba09",
+  "f154e02ab295f55f2e79c999cf6620f89b8f3939",
+]

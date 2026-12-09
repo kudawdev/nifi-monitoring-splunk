@@ -100,6 +100,30 @@ jobs:
           REQUIRE_GIT_CHECKOUT: "1"
         run: python3 -m unittest discover -v
 
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    env:
+      # The Makefile's GITLEAKS_IMAGE; a unit test fails if they drift. The
+      # binary through its image rather than gitleaks-action, which wants a
+      # paid licence for repositories owned by an organization.
+      GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Every commit, not only the tip: a secret committed and removed in
+          # a later commit of the same pull request is still published.
+          fetch-depth: 0
+
+      - name: gitleaks
+        # The whole history against .gitleaks.toml, which allows the known
+        # test fixtures. --redact: this log is public, and a finding must not
+        # publish the secret a second time.
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" "$GITLEAKS_IMAGE" \
+              git /repo --config /repo/.gitleaks.toml --no-banner --redact --verbose
+
   docs:
     name: Docs build
     runs-on: ubuntu-latest
