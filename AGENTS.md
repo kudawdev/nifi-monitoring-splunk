@@ -48,7 +48,8 @@ are the only prerequisites.
 
 ```
 make              # every target, grouped
-make check        # lint + unit tests + AppInspect + the integration scenarios
+make check        # lint + secret scan + unit tests + AppInspect + the integration scenarios
+make secrets      # gitleaks over the whole git history, with .gitleaks.toml
 make integration  # the scenarios alone. PROFILES=release for all ten
 make build        # ucc-gen into output/ (the TA only; the app needs no build)
 make package      # the two release .tar.gz, into dist/: build + gate, clean tree. DRY_RUN=0 to build
@@ -108,7 +109,7 @@ mkdocs build
 
 ## Workflows
 
-- `pr.yml` — on every pull request (forks too; no secrets needed): version gate, lint, unit tests with `REQUIRE_BUILT_TA=1`, `mkdocs build --strict`, and AppInspect for both apps. Stable job names, meant to be required checks.
+- `pr.yml` — on every pull request (forks too; no secrets needed): version gate, lint, unit tests with `REQUIRE_BUILT_TA=1`, the secret scan (gitleaks over the whole history, the same pinned image as `make secrets`), `mkdocs build --strict`, and AppInspect for both apps. Stable job names, meant to be required checks.
 - `integration.yml` — manual; the integration scenarios, one runner each. Input `profiles`: `pull_request` (default, four), `release` (all ten) or profile names. Reads the lists from `tests/matrix.yml` at run time.
 - `main.yml` — manual; the **release gate**: `pr.yml`'s checks plus `integration.yml` with all ten `release` scenarios. It publishes nothing: the release is `make release`, which tags `v<version>` on `main` and attaches both packages from `dist/`. Tags up to `1.2.3` carry no `v`; they were made by an earlier `main.yml` that published, and the facade only tags with `v`. A unit test fails if any workflow publishes a release.
 - `docs.yml` — manual; builds and publishes MkDocs.
@@ -136,6 +137,7 @@ mkdocs build
 - **Vendor a dependency or let a compiled `.so` into `lib/`** (see the pins above).
 - **Publish a release from a workflow.** Releases are `make release` only.
 - **Push, tag, release, or change GitHub settings without a person's explicit go-ahead.** Each of those is outward-facing and hard to undo.
+- **Commit a credential, or widen `.gitleaks.toml` to let one through.** The repository is public and a removed secret stays in its history. Test fixtures go in the allowlist as an exact value, with the reason, reviewed in the pull request.
 - **Interpolate pull-request-controlled values with `${{ }}` inside a workflow's `run:`.** Pass them through `env`.
 
 ## Before you call a change done

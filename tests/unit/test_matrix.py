@@ -548,6 +548,27 @@ class WorkflowMatrixTest(unittest.TestCase):
         self.assertIsNotNone(facade, "delivery.conf declares no APPINSPECT_MAX_WARNING")
         self.assertEqual(facade.group(1), local.group(1))
 
+    def test_the_secret_scan_is_the_same_locally_and_in_ci(self):
+        """`make secrets` and pr.yml's secrets job run one gitleaks, over the
+        whole history, with the repository's allowlist and the value redacted.
+        A newer gitleaks locally could flag what CI lets through, or the other
+        way round; a shallow checkout would scan only the tip."""
+        makefile = open(os.path.join(REPO, "Makefile")).read()
+        local = re.search(r"^GITLEAKS_IMAGE := (\S+)", makefile, re.M)
+        self.assertIsNotNone(local, "the Makefile declares no GITLEAKS_IMAGE")
+        self.assertRegex(local.group(1), r":v\d+\.\d+\.\d+$",
+                         "gitleaks must be pinned to a version, not latest")
+        job = self.workflow("pr.yml")["jobs"]["secrets"]
+        self.assertEqual(job["env"]["GITLEAKS_IMAGE"], local.group(1))
+        checkout = next(s for s in job["steps"]
+                        if str(s.get("uses", "")).startswith("actions/checkout"))
+        self.assertEqual(checkout.get("with", {}).get("fetch-depth"), 0)
+        run = " ".join(str(s.get("run", "")) for s in job["steps"])
+        for command in (run, makefile):
+            self.assertIn("--config /repo/.gitleaks.toml", command)
+            self.assertIn("--redact", command)
+        self.assertTrue(os.path.isfile(os.path.join(REPO, ".gitleaks.toml")))
+
     def test_the_makefile_packages_what_the_workflow_packages(self):
         """The TA ships from output/ and the app from the tree. Packaging the
         TA from the tree would produce an add-on with no app.conf and no UI,

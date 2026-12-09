@@ -33,7 +33,7 @@ IMAGE := kudaw/appinspect:latest
 DOCKER := docker run --rm -u "$(shell id -u):$(shell id -g)" -e HOME=/w \
           -v "$(REPO):/w" -w /w $(IMAGE)
 
-.PHONY: lint test security check integration build version-sync validate clean
+.PHONY: lint test security secrets check integration build version-sync validate clean
 
 # Which scenarios `check` runs. `pull_request` is one per NiFi major, per
 # architecture and per strategy -- enough to catch a regression in any of
@@ -54,8 +54,19 @@ test: build ## The unit suite, against the built add-on
 	@echo "==> test"
 	@cd tests/unit && REQUIRE_BUILT_TA=1 python3 -m unittest discover
 
-security: validate ## AppInspect precert is the security gate for a Splunk app
-	@echo "==> security: covered by validate (AppInspect precert)"
+security: secrets validate ## The secret scan, plus AppInspect precert, the security gate for a Splunk app
+	@echo "==> security: secrets scanned; AppInspect precert covered by validate"
+
+# The same image and version as pr.yml's secrets job; a unit test fails if
+# they drift. It scans every commit, not only the working tree: a secret that
+# was committed and then removed is still published. --redact keeps the value
+# out of the output, which in CI is a public log.
+GITLEAKS_IMAGE := zricethezav/gitleaks:v8.30.1
+
+secrets: ## Scan the whole git history for secrets (gitleaks, .gitleaks.toml)
+	@echo "==> secrets"
+	@docker run --rm -v "$(REPO):/repo:ro" $(GITLEAKS_IMAGE) \
+	    git /repo --config /repo/.gitleaks.toml --no-banner --redact
 
 integration: ## Run the scenarios. PROFILES=release for all ten
 	@./tests/integration-matrix.sh $(PROFILES)
@@ -63,6 +74,7 @@ integration: ## Run the scenarios. PROFILES=release for all ten
 check: ## Every gate, in one pass, without stopping at the first failure
 	@failed=0; \
 	$(MAKE) --no-print-directory lint       || failed=1; \
+	$(MAKE) --no-print-directory secrets    || failed=1; \
 	$(MAKE) --no-print-directory test       || failed=1; \
 	$(MAKE) --no-print-directory validate   || failed=1; \
 	$(MAKE) --no-print-directory integration|| failed=1; \
